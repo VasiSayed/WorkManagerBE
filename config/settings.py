@@ -62,6 +62,7 @@ INSTALLED_APPS = [
     "connections",
     "property_management",
     "findit",
+    "timesheets",
 ]
 
 

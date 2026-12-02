@@ -22,6 +22,7 @@ urlpatterns = [
     path("api/social/", include("connections.urls")),
     path("api/property-management/", include("property_management.urls")),
     path("api/findit/", include("findit.urls")),
+    path("api/timesheets/", include("timesheets.urls")),
 ]
 
 if settings.DEBUG:
