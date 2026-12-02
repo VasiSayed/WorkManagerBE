@@ -221,6 +221,18 @@ class ApiTests(TestCase):
         self.assertEqual(res.status_code, 400)
         self.assertEqual(self.client.get("/api/timesheets/entries/?period=range&date_from=x").status_code, 400)
 
+    def test_export_selected_days(self):
+        self.client.post("/api/timesheets/entries/import/", {"text": self.sample}, format="json")
+        url = "/api/timesheets/entries/{}/?period=days&dates=2026-12-01,2026-12-03"
+        self.assertEqual(self.client.get(url.format("summary")).data["grand_total"], "2 hr 45 min")
+        res = self.client.get(url.format("export"))
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("Timesheet-Website-Revamp-selected-days-2026-12-01-to-2026-12-03.pdf", res["Content-Disposition"])
+        one = self.client.get("/api/timesheets/entries/export/?period=days&dates=2026-12-02")
+        self.assertIn("Multiple-projects-2026-12-02.pdf", one["Content-Disposition"])
+        self.assertEqual(self.client.get("/api/timesheets/entries/?period=days&dates=nope").status_code, 400)
+        self.assertEqual(period_from({"period": "days", "dates": "2026-12-03,2026-12-01"}).label, "12/1/2026, 12/3/2026")
+
     def test_entries_are_private(self):
         self.client.post("/api/timesheets/entries/import/", {"text": self.sample}, format="json")
         other = APIClient()

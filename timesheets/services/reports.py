@@ -13,12 +13,17 @@ MONTHS = list(calendar.month_name)
 
 @dataclass
 class Period:
-    kind: str  # "range", "month" or "all"
+    kind: str  # "range", "month", "days" (hand-picked dates) or "all"
     start: date | None
     end: date | None
+    days: tuple = ()
 
     @property
     def label(self):
+        if self.kind == "days":
+            if len(self.days) <= 6:
+                return ", ".join(format_date(d) for d in self.days)
+            return f"{len(self.days)} selected days ({format_date(self.start)} to {format_date(self.end)})"
         if self.kind == "month":
             return f"{MONTHS[self.start.month]} {self.start.year}"
         if self.kind == "range":
@@ -26,6 +31,8 @@ class Period:
         return "All dates"
 
     def contains(self, day):
+        if self.kind == "days":
+            return day in self.days
         return self.kind == "all" or self.start <= day <= self.end
 
 
@@ -36,6 +43,16 @@ class PeriodError(ValueError):
 def period_from(data):
     """{"period": "range", "date_from": "YYYY-MM-DD", "date_to": ...} or {"period": "month", "month": 12, "year": 2026}."""
     kind = (data.get("period") or "all").strip().lower()
+    if kind == "days":
+        try:
+            picked = sorted({date.fromisoformat(d.strip()) for d in str(data.get("dates") or "").split(",") if d.strip()})
+        except ValueError:
+            raise PeriodError("Selected dates are not valid.")
+        if not picked:
+            raise PeriodError("Select at least one day.")
+        if len(picked) > 366:
+            raise PeriodError("Select at most 366 days.")
+        return Period("days", picked[0], picked[-1], tuple(picked))
     if kind == "month":
         try:
             month, year = int(data.get("month")), int(data.get("year"))
@@ -55,7 +72,7 @@ def period_from(data):
         return Period("range", start, end)
     if kind == "all":
         return Period("all", None, None)
-    raise PeriodError("Period must be range, month or all.")
+    raise PeriodError("Period must be range, month, days or all.")
 
 
 def build_report(entries, period, project_name=""):

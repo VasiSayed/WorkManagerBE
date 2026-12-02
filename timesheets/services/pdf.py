@@ -150,6 +150,8 @@ def pdf_filename(report, project_name=""):
         when = period["label"].replace(" ", "-")
     elif period["kind"] == "range":
         when = f"{period['start']}_to_{period['end']}"
+    elif period["kind"] == "days":
+        when = period["start"] if period["start"] == period["end"] else f"selected-days-{period['start']}_to_{period['end']}"
     else:
         when = "all-dates"
     slug = re.sub(r"[^A-Za-z0-9]+", "-", f"Timesheet-{name}-{when}").strip("-")

@@ -94,9 +94,10 @@ class EntryPagination(PageNumberPagination):
 
 
 def _filter_params(request):
-    """Query params -> period (+ errors). Accepts period=range&date_from=..&date_to=.. or period=month&month=&year=."""
+    """Query params -> period. period=range&date_from=..&date_to=.., period=month&month=&year=,
+    or period=days&dates=YYYY-MM-DD,YYYY-MM-DD (days picked on the calendar)."""
     params = request.query_params
-    return period_from({k: params.get(k) for k in ("period", "date_from", "date_to", "month", "year")})
+    return period_from({k: params.get(k) for k in ("period", "date_from", "date_to", "month", "year", "dates")})
 
 
 class TimesheetEntryViewSet(viewsets.ModelViewSet):
@@ -120,7 +121,9 @@ class TimesheetEntryViewSet(viewsets.ModelViewSet):
         for word in search.split()[:6]:
             qs = qs.filter(Q(description__icontains=word) | Q(project__icontains=word) | Q(employee__icontains=word))
         period = _filter_params(self.request)
-        if period.kind != "all":
+        if period.kind == "days":
+            qs = qs.filter(date__in=period.days)
+        elif period.kind != "all":
             qs = qs.filter(date__range=(period.start, period.end))
         sort = {"oldest": ("date", "id"), "newest": ("-date", "-id"), "project": ("project", "date", "id")}.get(params.get("sort"), ("-date", "-id"))
         return qs.order_by(*sort)
