@@ -114,3 +114,41 @@ class UserAccessSerializer(serializers.ModelSerializer):
 
 class ModuleListSerializer(serializers.Serializer):
     modules = serializers.ListField(child=serializers.ChoiceField(choices=MODULE_KEYS), allow_empty=True)
+
+
+class AdminCreateUserSerializer(serializers.Serializer):
+    """Admin adds a person with a starting password and the modules they may use."""
+
+    email = serializers.EmailField()
+    full_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    password = serializers.CharField(write_only=True, min_length=8)
+    modules = serializers.ListField(child=serializers.ChoiceField(choices=MODULE_KEYS), required=False, default=list)
+    is_admin = serializers.BooleanField(required=False, default=False)
+
+    def validate_email(self, value):
+        value = value.strip().lower()
+        if User.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError("Someone with this email already exists. Give them modules in the list below.")
+        return value
+
+    def validate_password(self, value):
+        validate_password(value)
+        return value
+
+    def validate_is_admin(self, value):
+        request = self.context.get("request")
+        if value and not (request and request.user.is_superuser):
+            raise serializers.ValidationError("Only the superadmin can make another admin.")
+        return value
+
+    def create(self, data):
+        from .models import UserModuleAccess
+
+        user = User.objects.create_user(
+            email=data["email"], password=data["password"], full_name=data.get("full_name", "").strip(),
+            is_staff=data.get("is_admin", False),
+        )
+        UserModuleAccess.objects.bulk_create(
+            [UserModuleAccess(user=user, module=m) for m in set(data.get("modules") or [])], ignore_conflicts=True
+        )
+        return user

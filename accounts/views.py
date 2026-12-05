@@ -7,6 +7,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from .models import UserModuleAccess
 from .modules import MODULES, is_admin
 from .serializers import (
+    AdminCreateUserSerializer,
     ChangePasswordSerializer,
     ModuleListSerializer,
     UserAccessSerializer,
@@ -70,7 +71,7 @@ class IsAppAdmin(permissions.BasePermission):
 
 
 class UserAccessListAPIView(generics.ListAPIView):
-    """Admins: every user with their modules, plus the list of modules."""
+    """Admins: every user with their modules, plus the list of modules. POST adds a new person."""
 
     serializer_class = UserAccessSerializer
     permission_classes = [IsAppAdmin]
@@ -88,6 +89,12 @@ class UserAccessListAPIView(generics.ListAPIView):
     def list(self, request, *args, **kwargs):
         users = UserAccessSerializer(self.get_queryset(), many=True).data
         return Response({"modules": [{"key": k, "label": label} for k, label in MODULES], "users": users})
+
+    def post(self, request):
+        data = AdminCreateUserSerializer(data=request.data, context={"request": request})
+        data.is_valid(raise_exception=True)
+        user = data.save()
+        return Response(UserAccessSerializer(User.objects.get(pk=user.pk)).data, status=status.HTTP_201_CREATED)
 
 
 class UserModulesAPIView(APIView):
